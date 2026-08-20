@@ -1,0 +1,34 @@
+[Unit]
+Description=IMAP dispatcher — sorts incoming mail into folders by YAML rules
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+# Runs as a dedicated non-root system user (create it first, see README):
+#   sudo useradd --system --no-create-home --shell /usr/sbin/nologin imap-dispatcher
+# Change 'imap-dispatcher' below if you use a different account name.
+User=imap-dispatcher
+WorkingDirectory=/opt/imap-dispatcher
+ExecStart=/opt/imap-dispatcher/.venv/bin/python -m imap_dispatcher --config /opt/imap-dispatcher/config.yaml
+# Optional: provide secrets via environment instead of config.yaml (chmod 600 the file):
+#EnvironmentFile=/opt/imap-dispatcher/imap-dispatcher.env
+# 4 attempts * 120s read timeout + 65s delays + buffer = ~600s
+TimeoutStartSec=600
+
+# Hardening directives
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ReadWritePaths=/opt/imap-dispatcher
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+ProtectHome=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+CapabilityBoundingSet=
+RestrictNamespaces=yes
+ProtectHostname=yes

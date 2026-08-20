@@ -1,0 +1,24 @@
+# Virtual environment
+.venv/
+
+# Python bytecode & build artifacts
+__pycache__/
+*.pyc
+*.egg-info/
+*.egg
+dist/
+build/
+
+# Tool caches
+.pytest_cache/
+.mypy_cache/
+
+# Runtime data (never commit — contains personal mail metadata / credentials)
+config.yaml
+.env
+state.json
+state.tmp
+learned.yaml
+feedback_tracking.json
+*.tmp
+*.log

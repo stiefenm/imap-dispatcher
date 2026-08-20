@@ -1,0 +1,86 @@
+# config.yaml — example configuration for imap-dispatcher
+#
+# Security note: this file contains your mail password in plain text.
+# Restrict permissions: chmod 600 config.yaml
+# Even better: use a dedicated app password (if your provider offers one)
+# instead of your main password, and never commit this file to a Git repo.
+
+host: imap.example.com
+username: you@example.com
+password: "YOUR_PASSWORD_OR_APP_PASSWORD"
+inbox: INBOX
+state_file: state.json   # stores UIDVALIDITY + last_uid, local next to the script
+log_file: ""              # optional: path to a log file (rotating, 1 MB, 3 backups); empty = stdout only
+
+ai:
+  provider: mistral                 # currently supported: mistral
+  api_key: ""                       # or set MISTRAL_API_KEY in the environment (env wins)
+  model: "mistral-small-latest"     # model name, default is Mistral Small
+
+ai_language: en                     # language of the AI classification prompt (en | de)
+
+# private_domains: senders from these domains are treated as personal mail
+# and never auto-classified by AI. Defaults to common freemail providers.
+#private_domains:
+#  - gmail.com
+#  - outlook.com
+
+rules:
+  - name: "Newsletter"
+    target_folder: "INBOX.Newsletter"
+    from_contains:
+      - "newsletter@"
+      - "noreply@"
+
+  - name: "Invoices"
+    target_folder: "INBOX.Invoices"
+    subject_contains:
+      - "invoice"
+      - "receipt"
+
+  - name: "GitHub Notifications"
+    target_folder: "INBOX.GitHub"
+    from_contains:
+      - "github.com"
+    mark_seen: true
+
+  # from_name_contains matches the display name in the From header, not the
+  # email address. Useful when devices like a router or NAS send mail using
+  # your own address.
+  - name: "Home Network Devices"
+    target_folder: "INBOX.Infrastructure"
+    from_name_contains:
+      - "router"
+      - "nas"
+
+  # ai_description tells the AI in free text which mail belongs in this
+  # folder. Only takes effect when no substring matcher (from_contains etc.)
+  # already matched (third-tier matching).
+  - name: "Shipping"
+    target_folder: "INBOX.Shipping"
+    ai_description: "Shipping notifications, package deliveries, courier tracking"
+
+# skip_rules prevent the AI call for specific senders (e.g. known advertising
+# senders without a matching substring rule). They use the same matchers as
+# rules, but have no target_folder — the mail simply stays in the INBOX.
+skip_rules:
+  - name: "Advertising"
+    from_contains:
+      - "marketing@"
+
+# Self-learning system (learned.yaml):
+# Every successful AI classification automatically learns the sender's full
+# email address as a from_contains entry in a separate file "learned.yaml"
+# (next to this config.yaml, which is itself never modified). On the next
+# run, tier 1 (substring matching) matches this sender directly — no more
+# LLM call needed. learned.yaml can be edited by hand: deleting a line
+# removes the learned association again ("un-learn"). Use `--review-learned`
+# to review all learned entries (sender, rule, learn date) at a glance.
+# --dry-run also suppresses learning — it only logs what would be written;
+# learned.yaml stays unchanged.
+
+# Environment variable alternative (12-factor style, e.g. via systemd
+# EnvironmentFile= or a shell export): IMAP_HOST, IMAP_USERNAME,
+# IMAP_PASSWORD, and MISTRAL_API_KEY override the corresponding values
+# above when set. Environment values always take precedence over YAML
+# (env wins).

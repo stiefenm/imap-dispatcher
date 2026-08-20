@@ -1,0 +1,37 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "imap-dispatcher"
+description = "Rule-based IMAP mail dispatcher with AI classification"
+readme = "README.md"
+requires-python = ">=3.10"
+authors = [{ name = "Marek Stiefenhofer", email = "sti@posteo.de" }]
+dynamic = ["version"]
+dependencies = [
+    "imapclient>=3.1",
+    "pyyaml>=6.0",
+    "mistralai>=2.5,<3",
+    "httpx>=0.28",
+    "html2text>=2024.2.26",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=9",
+    "pytest-mock>=3.15",
+]
+
+[project.scripts]
+imap-dispatcher = "imap_dispatcher.__main__:cli"
+
+[tool.setuptools.dynamic]
+version = { attr = "imap_dispatcher.__version__" }
+
+[tool.setuptools.packages.find]
+include = ["imap_dispatcher*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-v --tb=short"
