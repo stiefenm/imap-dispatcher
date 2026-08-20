@@ -1,0 +1,35 @@
+name: Bug report
+description: Report a problem with imap-dispatcher
+labels: [bug]
+body:
+  - type: input
+    id: version
+    attributes:
+      label: imap-dispatcher version
+      description: Output of `imap-dispatcher --version`
+    validations:
+      required: true
+  - type: input
+    id: python
+    attributes:
+      label: Python version
+  - type: dropdown
+    id: provider
+    attributes:
+      label: AI provider
+      description: Which AI provider is configured in `ai.provider`?
+      options:
+        - mistral
+        - "none (substring rules only)"
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: A clear description of the problem, including steps to reproduce.
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Relevant log output
+      description: Include relevant log output (redact credentials and personal e-mail addresses).
