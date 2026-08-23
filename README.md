@@ -1,5 +1,6 @@
 # imap-dispatcher
 
+[![PyPI](https://img.shields.io/pypi/v/imap-dispatcher)](https://pypi.org/project/imap-dispatcher/)
 [![CI](https://github.com/stiefenm/imap-dispatcher/actions/workflows/ci.yml/badge.svg)](https://github.com/stiefenm/imap-dispatcher/actions/workflows/ci.yml)
 [![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue)](https://www.python.org/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
@@ -20,6 +21,20 @@ Rule-based IMAP mail dispatcher with optional AI classification.
 - **UID-based state tracking** — safe alongside other IMAP clients (e.g. Thunderbird) working the same mailbox in parallel
 
 ## Quick Start
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+pip install imap-dispatcher
+
+cp config.example.yaml config.yaml
+chmod 600 config.yaml
+# edit config.yaml: host, username, password, rules ...
+
+imap-dispatcher --dry-run
+```
+
+### Install from source
 
 ```bash
 git clone <repo-url>
