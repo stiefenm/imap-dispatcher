@@ -50,7 +50,7 @@ chmod 600 config.yaml
 ## Submitting changes
 
 - For larger changes, open an issue first to discuss the approach.
-- Pull requests must pass CI (pytest on Python 3.10–3.13).
+- Pull requests must pass CI (pytest on Python 3.10–3.14).
 - Follow the existing code style: stdlib `logging`, `dataclasses`, English
   log/error messages.
 - Update `CHANGELOG.md` under the appropriate [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
