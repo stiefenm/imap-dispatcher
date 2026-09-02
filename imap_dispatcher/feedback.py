@@ -200,6 +200,7 @@ def scan_for_corrections(
         return
 
     folder_to_rule = {r.target_folder: r for r in config.rules if r.target_folder}
+    ignored_folders = set(config.feedback_ignore_folders)
 
     by_folder: dict[str, list[TrackedMove]] = {}
     for entry in entries:
@@ -225,6 +226,16 @@ def scan_for_corrections(
                     "Message (Message-ID '%s', rule '%s') no longer found in any "
                     "folder — tracking entry discarded, no learned.yaml change.",
                     entry.message_id,
+                    entry.rule_name,
+                )
+                continue
+
+            if found_folder in ignored_folders:
+                log.info(
+                    "[CORRECTION] Folder '%s' is ignored (feedback_ignore_folders): '%s' "
+                    "(rule '%s') carries no classification signal — no learned.yaml change.",
+                    found_folder,
+                    entry.from_addr,
                     entry.rule_name,
                 )
                 continue

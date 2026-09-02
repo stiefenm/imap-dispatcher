@@ -15,6 +15,7 @@ log = logging.getLogger(__name__)
 KNOWN_KEYS = {
     "host", "username", "password", "inbox", "state_file", "log_file",
     "rules", "skip_rules", "ai", "ai_language", "private_domains",
+    "feedback_ignore_folders",
 }
 
 DEFAULT_PRIVATE_DOMAINS = [
@@ -52,6 +53,7 @@ class Config:
     ai: AIConfig = field(default_factory=AIConfig)
     ai_language: str = "en"
     private_domains: list[str] = field(default_factory=lambda: list(DEFAULT_PRIVATE_DOMAINS))
+    feedback_ignore_folders: list[str] = field(default_factory=list)
 
 
 def _apply_env_overrides(data: dict) -> dict:
@@ -146,6 +148,20 @@ def load_config(path: Path) -> Config:
         private_domains = list(DEFAULT_PRIVATE_DOMAINS)
         private_domains_error = "'private_domains' must be a list of domain strings"
 
+    raw_feedback_ignore_folders = data.get("feedback_ignore_folders")
+    feedback_ignore_folders_error = None
+    if raw_feedback_ignore_folders is None:
+        feedback_ignore_folders = []
+    elif isinstance(raw_feedback_ignore_folders, list) and all(
+        isinstance(f, str) and f.strip() for f in raw_feedback_ignore_folders
+    ):
+        feedback_ignore_folders = raw_feedback_ignore_folders
+    else:
+        feedback_ignore_folders = []
+        feedback_ignore_folders_error = (
+            "'feedback_ignore_folders' must be a list of non-empty folder-name strings"
+        )
+
     config = Config(
         host=data.get("host", ""),
         username=data.get("username", ""),
@@ -158,8 +174,12 @@ def load_config(path: Path) -> Config:
         ai=ai,
         ai_language=ai_language,
         private_domains=private_domains,
+        feedback_ignore_folders=feedback_ignore_folders,
     )
-    _validate(config, extra_errors=[private_domains_error] if private_domains_error else [])
+    extra_errors = [
+        e for e in (private_domains_error, feedback_ignore_folders_error) if e
+    ]
+    _validate(config, extra_errors=extra_errors)
     return config
 
 

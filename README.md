@@ -88,6 +88,7 @@ All options live in `config.yaml` (template: `config.example.yaml`, fully commen
 | `ai` | AI classification block (see below) | — |
 | `ai_language` | Language of the AI classification prompt (`en` \| `de`) | `en` |
 | `private_domains` | Domains never auto-classified by AI (see below) | common freemail providers |
+| `feedback_ignore_folders` | Folders the feedback scan treats as neutral (see below) | empty list |
 
 ### AI classification (`ai:` block)
 
@@ -124,6 +125,14 @@ Every rule needs at least one matcher field. **The first matching rule wins.** F
 ### `private_domains`
 
 Senders from these domains are treated as personal mail and are never auto-classified by AI. Defaults to common freemail providers (Gmail, Outlook, Yahoo, iCloud, Proton, and others); override the list in `config.yaml` if needed.
+
+### `feedback_ignore_folders`
+
+Some folders don't carry any classification signal — for example a personal work-in-progress folder you park mail in temporarily, or `Trash`. Without this setting, moving mail into such a folder is indistinguishable from a genuine correction and triggers the third feedback outcome: the sender's learned rule is un-learned. That's not what you want for a WIP folder — it would silently and repeatedly un-learn a correct rule every time you park mail there.
+
+`feedback_ignore_folders` lists folder names that the feedback scan treats as neutral: a tracked mail found there is simply discarded from tracking, with no change to `learned.yaml` at all — the same outcome as the mail not being found anywhere. This check takes precedence over all three correction outcomes, even when the ignored folder is itself a configured rule's `target_folder` or equals `inbox`.
+
+Default is an empty list — no install changes behavior without an explicit edit. Recommended values: `Trash`, `Junk`/`Spam`, and any personal work-in-progress folder.
 
 ### Environment variables
 
@@ -209,12 +218,13 @@ Skip entries are shown as `INBOX (Skip)`.
 
 #### Feedback Loop
 
-When you manually move a mail that the dispatcher had sorted, it notices and adapts. Moves are tracked for 7 days; on each run the dispatcher checks whether tracked mails are still where it put them. If you moved one to a different rule's folder, the learned sender is re-learned for that rule; moving it back to INBOX means the sender is skipped from now on; moving it to any other (unmapped) folder un-learns the sender.
+When you manually move a mail that the dispatcher had sorted, it notices and adapts. Moves are tracked for 7 days; on each run the dispatcher checks whether tracked mails are still where it put them. If you moved one to a different rule's folder, the learned sender is re-learned for that rule; moving it back to INBOX means the sender is skipped from now on; moving it to any other (unmapped) folder un-learns the sender — unless that folder is listed in `feedback_ignore_folders`, in which case no learned-rule change is made at all.
 
 **Technical details**
 
 - Each AI-classified move is recorded as a `TrackedMove` (message ID, rule name, sender address, target folder, moved-at timestamp) in `feedback_tracking.json`, stored next to `config.yaml` and written atomically with mode `0600`.
 - Tracking entries expire after **7 days**; corrections made later than that are silently ignored.
+- Folders listed in `feedback_ignore_folders` are checked before the three outcomes below and produce no `learned.yaml` change — the tracking entry is simply discarded.
 - Three correction outcomes:
   - **Re-learn** — the mail is found in another rule-mapped folder: the learned entry's rule is rewritten to the new rule.
   - **Skip** — the mail is moved back to INBOX: the learned entry becomes a skip entry, and the sender stays in INBOX from now on.

@@ -5,6 +5,11 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.1.0] - 2026-09-02
+
+### Added
+- `feedback_ignore_folders` config option: folders whose contents carry no classification signal for the feedback loop (e.g. a personal work-in-progress folder or `Trash`). A tracked mail found there is discarded from tracking with no `learned.yaml` change, taking precedence over the existing re-learn/skip/un-learn outcomes.
+
 ## [2.0.0] - 2026-08-20
 
 Initial public release.

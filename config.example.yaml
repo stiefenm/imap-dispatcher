@@ -25,6 +25,18 @@ ai_language: en                     # language of the AI classification prompt (
 #  - gmail.com
 #  - outlook.com
 
+# feedback_ignore_folders: folders whose contents carry no classification
+# signal for the feedback loop. A tracked mail found in one of these folders
+# is simply discarded from tracking — no relearn, no skip-mark, no un-learn
+# of the sender's rule. This takes precedence over all other feedback
+# outcomes, even if the folder is itself a rule target or equals `inbox`.
+# Default is empty (no folders ignored). Recommended values: Trash, Junk/Spam,
+# and any personal work-in-progress folder you park mail in without meaning
+# to correct its classification.
+#feedback_ignore_folders:
+#  - Trash
+#  - INBOX.WIP
+
 rules:
   - name: "Newsletter"
     target_folder: "INBOX.Newsletter"

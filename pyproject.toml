@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools>=61"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -8,6 +8,20 @@ description = "Rule-based IMAP mail dispatcher with AI classification"
 readme = "README.md"
 requires-python = ">=3.10"
 authors = [{ name = "Marek Stiefenhofer", email = "sti@posteo.de" }]
+license = "MIT"
+license-files = ["LICENSE"]
+classifiers = [
+    "Development Status :: 5 - Production/Stable",
+    "Environment :: Console",
+    "Intended Audience :: System Administrators",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Communications :: Email :: Filters",
+]
 dynamic = ["version"]
 dependencies = [
     "imapclient>=3.1",
@@ -22,6 +36,12 @@ dev = [
     "pytest>=9",
     "pytest-mock>=3.15",
 ]
+
+[project.urls]
+Homepage = "https://github.com/stiefenm/imap-dispatcher"
+Repository = "https://github.com/stiefenm/imap-dispatcher"
+Issues = "https://github.com/stiefenm/imap-dispatcher/issues"
+Changelog = "https://github.com/stiefenm/imap-dispatcher/blob/main/CHANGELOG.md"
 
 [project.scripts]
 imap-dispatcher = "imap_dispatcher.__main__:cli"

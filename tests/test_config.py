@@ -183,6 +183,54 @@ class TestLoadConfigErrors:
         assert config.ai.provider == "openai"
         assert any("openai" in record.message for record in caplog.records)
 
+    def test_feedback_ignore_folders_not_a_list(self, tmp_path, capsys):
+        path = _write_yaml(tmp_path, """\
+            host: imap.example.com
+            username: test@example.com
+            password: secret
+            feedback_ignore_folders: "INBOX.WIP"
+        """)
+
+        with pytest.raises(SystemExit):
+            load_config(path)
+
+        err = capsys.readouterr().err
+        assert "feedback_ignore_folders" in err
+
+    def test_feedback_ignore_folders_with_empty_entry(self, tmp_path, capsys):
+        path = _write_yaml(tmp_path, """\
+            host: imap.example.com
+            username: test@example.com
+            password: secret
+            feedback_ignore_folders:
+              - INBOX.WIP
+              - ""
+        """)
+
+        with pytest.raises(SystemExit):
+            load_config(path)
+
+        err = capsys.readouterr().err
+        assert "feedback_ignore_folders" in err
+
+    def test_private_domains_and_feedback_ignore_errors_reported_together(
+        self, tmp_path, capsys
+    ):
+        path = _write_yaml(tmp_path, """\
+            host: imap.example.com
+            username: test@example.com
+            password: secret
+            private_domains: "not a list"
+            feedback_ignore_folders: "also not a list"
+        """)
+
+        with pytest.raises(SystemExit):
+            load_config(path)
+
+        err = capsys.readouterr().err
+        assert "private_domains" in err
+        assert "feedback_ignore_folders" in err
+
 
 class TestLoadConfigValid:
     """Success paths: valid config without SystemExit."""
@@ -284,6 +332,31 @@ class TestAIBlockParsing:
 
         assert config.ai_language == "de"
         assert config.private_domains == ["example.org", "example.net"]
+
+    def test_feedback_ignore_folders_default_empty(self, tmp_path):
+        path = _write_yaml(tmp_path, """\
+            host: imap.example.com
+            username: test@example.com
+            password: secret
+        """)
+
+        config = load_config(path)
+
+        assert config.feedback_ignore_folders == []
+
+    def test_feedback_ignore_folders_parse(self, tmp_path):
+        path = _write_yaml(tmp_path, """\
+            host: imap.example.com
+            username: test@example.com
+            password: secret
+            feedback_ignore_folders:
+              - INBOX.WIP
+              - Trash
+        """)
+
+        config = load_config(path)
+
+        assert config.feedback_ignore_folders == ["INBOX.WIP", "Trash"]
 
 
 class TestEnvOverlay:

@@ -4,10 +4,12 @@ from __future__ import annotations
 
 import json
 from datetime import datetime, timedelta
+from textwrap import dedent
 from unittest.mock import MagicMock
 
 from imapclient import IMAPClient
 
+from imap_dispatcher.config import load_config
 from imap_dispatcher.feedback import (
     TrackedMove,
     load_tracked,
@@ -449,3 +451,214 @@ class TestFeedbackEdgeCases:
 
         mode = path.stat().st_mode & 0o777
         assert mode == 0o600
+
+    def test_scan_ignores_configured_ignore_folder(self, tmp_path, caplog):
+        """Vertical slice: YAML `feedback_ignore_folders` key -> Config field ->
+        scan behavior. A tracked message found in an ignored folder leaves
+        learned.yaml byte-identical and only discards the tracking entry."""
+        config_path = tmp_path / "config.yaml"
+        config_path.write_text(
+            dedent(
+                """\
+                host: imap.example.com
+                username: test@example.com
+                password: secret
+                rules:
+                  - name: Logistik
+                    target_folder: INBOX.Logistik
+                    from_contains:
+                      - "sender@"
+                feedback_ignore_folders:
+                  - INBOX.WIP
+                """
+            ),
+            encoding="utf-8",
+        )
+        config = load_config(config_path)
+
+        learned_path = tmp_path / "learned.yaml"
+        tracking_path = tmp_path / "feedback_tracking.json"
+
+        save_learned(
+            learned_path,
+            [
+                LearnedEntry(
+                    rule_name="Logistik",
+                    from_addr="sender@example.com",
+                    learned_at="2026-07-01T10:00:00",
+                ),
+            ],
+        )
+        save_tracked(
+            tracking_path,
+            [
+                TrackedMove(
+                    message_id="<wip@example.com>",
+                    rule_name="Logistik",
+                    from_addr="sender@example.com",
+                    target_folder="INBOX.Logistik",
+                    moved_at=datetime.now().isoformat(timespec="seconds"),
+                ),
+            ],
+        )
+
+        state = {"folder": None}
+
+        def select_folder_side_effect(folder):
+            state["folder"] = folder
+            return {b"UIDVALIDITY": 42}
+
+        client = MagicMock(spec=IMAPClient)
+        client.select_folder.side_effect = select_folder_side_effect
+
+        def search_side_effect(criteria):
+            if criteria[0] == "SINCE":
+                return []
+            if criteria[0] == "HEADER":
+                return [999] if state["folder"] == "INBOX.WIP" else []
+            return []
+
+        client.search.side_effect = search_side_effect
+        client.fetch.return_value = {}
+
+        existing_folders = {"INBOX", "INBOX.Logistik", "INBOX.WIP"}
+
+        with caplog.at_level("INFO"):
+            scan_for_corrections(
+                client, config, tracking_path, learned_path, existing_folders, dry_run=False
+            )
+
+        entries = load_learned(learned_path)
+        assert len(entries) == 1
+        assert entries[0].rule_name == "Logistik"
+        assert not entries[0].is_skip
+        assert not entries[0].corrected_from_rule
+
+        assert load_tracked(tracking_path) == []
+        assert "INBOX.WIP" in caplog.text
+
+    def test_scan_ignore_folder_beats_rule_target(self, tmp_path):
+        """An ignored folder that is ALSO a configured rule target must not
+        trigger a relearn — the ignore check wins."""
+        learned_path = tmp_path / "learned.yaml"
+        tracking_path = tmp_path / "feedback_tracking.json"
+
+        save_learned(
+            learned_path,
+            [
+                LearnedEntry(
+                    rule_name="Logistik",
+                    from_addr="sender@example.com",
+                    learned_at="2026-07-01T10:00:00",
+                ),
+            ],
+        )
+        save_tracked(
+            tracking_path,
+            [
+                TrackedMove(
+                    message_id="<archive@example.com>",
+                    rule_name="Logistik",
+                    from_addr="sender@example.com",
+                    target_folder="INBOX.Logistik",
+                    moved_at=datetime.now().isoformat(timespec="seconds"),
+                ),
+            ],
+        )
+
+        state = {"folder": None}
+
+        def select_folder_side_effect(folder):
+            state["folder"] = folder
+            return {b"UIDVALIDITY": 42}
+
+        client = MagicMock(spec=IMAPClient)
+        client.select_folder.side_effect = select_folder_side_effect
+
+        def search_side_effect(criteria):
+            if criteria[0] == "SINCE":
+                return []
+            if criteria[0] == "HEADER":
+                return [999] if state["folder"] == "INBOX.Archive" else []
+            return []
+
+        client.search.side_effect = search_side_effect
+        client.fetch.return_value = {}
+
+        rules = [
+            Rule(name="Logistik", target_folder="INBOX.Logistik"),
+            Rule(name="Archiv", target_folder="INBOX.Archive"),
+        ]
+        config = make_config(rules=rules, feedback_ignore_folders=["INBOX.Archive"])
+        existing_folders = {"INBOX", "INBOX.Logistik", "INBOX.Archive"}
+
+        scan_for_corrections(
+            client, config, tracking_path, learned_path, existing_folders, dry_run=False
+        )
+
+        entries = load_learned(learned_path)
+        assert len(entries) == 1
+        assert entries[0].rule_name == "Logistik"
+        assert not entries[0].corrected_from_rule
+
+    def test_scan_ignore_folder_beats_inbox(self, tmp_path):
+        """An ignored folder that equals config.inbox must not trigger the
+        NONE/skip correction — the ignore check wins."""
+        learned_path = tmp_path / "learned.yaml"
+        tracking_path = tmp_path / "feedback_tracking.json"
+
+        save_learned(
+            learned_path,
+            [
+                LearnedEntry(
+                    rule_name="Logistik",
+                    from_addr="sender@example.com",
+                    learned_at="2026-07-01T10:00:00",
+                ),
+            ],
+        )
+        save_tracked(
+            tracking_path,
+            [
+                TrackedMove(
+                    message_id="<inbox@example.com>",
+                    rule_name="Logistik",
+                    from_addr="sender@example.com",
+                    target_folder="INBOX.Logistik",
+                    moved_at=datetime.now().isoformat(timespec="seconds"),
+                ),
+            ],
+        )
+
+        state = {"folder": None}
+
+        def select_folder_side_effect(folder):
+            state["folder"] = folder
+            return {b"UIDVALIDITY": 42}
+
+        client = MagicMock(spec=IMAPClient)
+        client.select_folder.side_effect = select_folder_side_effect
+
+        def search_side_effect(criteria):
+            if criteria[0] == "SINCE":
+                return []
+            if criteria[0] == "HEADER":
+                return [999] if state["folder"] == "INBOX" else []
+            return []
+
+        client.search.side_effect = search_side_effect
+        client.fetch.return_value = {}
+
+        rules = [Rule(name="Logistik", target_folder="INBOX.Logistik")]
+        config = make_config(rules=rules, inbox="INBOX", feedback_ignore_folders=["INBOX"])
+        existing_folders = {"INBOX", "INBOX.Logistik"}
+
+        scan_for_corrections(
+            client, config, tracking_path, learned_path, existing_folders, dry_run=False
+        )
+
+        entries = load_learned(learned_path)
+        assert len(entries) == 1
+        assert entries[0].rule_name == "Logistik"
+        assert not entries[0].is_skip
+        assert not entries[0].corrected_from_rule
